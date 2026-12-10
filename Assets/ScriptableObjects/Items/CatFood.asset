@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 907ee21d7a5217e4c84f152b260a3f7f, type: 3}
+  m_Name: CatFood
+  m_EditorClassIdentifier: Assembly-CSharp::ItemInfo
+  itemName: Comida para gatos
+  itemDesc: "\xA1Una sola croqueta es m\xE1s que suficiente!\nRecupera 50 HP"
+  itemImg: {fileID: 21300000, guid: 54d668bad100c8b4f95559526d76a5b5, type: 3}

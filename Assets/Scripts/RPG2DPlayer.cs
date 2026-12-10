@@ -28,9 +28,6 @@ public class RPG2DPlayer : MonoBehaviour
         Standby, Attack, Defend
     }
 
-    // Player UI
-    [SerializeField] private BattleMenu battleMenu;
-
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -83,6 +80,6 @@ public class RPG2DPlayer : MonoBehaviour
     public void SetBattleZone(BattleZone battleZone)
     {
         currentBattleZone = battleZone;
-        if(battleZone == null) battleMenu.CloseOptions();
+        if(battleZone == null) BattleMenu.Instance.CloseOptions();
     }
 }

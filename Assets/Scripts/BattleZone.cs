@@ -11,7 +11,7 @@ public class BattleZone : MonoBehaviour
     {
         for(int i = 0; i < enemies.Count; i++)
         {
-            enemies[i].SetBattle(true, enemies[i].transform.position);
+            enemies[i].SetBattle(true);
         }
     }
 }

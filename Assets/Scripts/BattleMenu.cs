@@ -1,82 +1,100 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public class BattleMenu : MonoBehaviour
 {
+    public static BattleMenu Instance;
+
     [SerializeField] private GameObject battleMenuGO;
 
-    // Battle Buttons
-    [SerializeField] private GameObject skillButton;
-    [SerializeField] private GameObject attackButton;
-    [SerializeField] private GameObject itemButton;
+    [Header("Battle Buttons")]
+    [SerializeField] private ActionButton attackButton;
+    [SerializeField] private ActionButton blockButton;
+    [SerializeField] private ActionButton itemButton;
+    [SerializeField] private ActionButton fleeButton;
+    
+    [SerializeField] private GameObject initialSelection;
+
+    [Header("Main variables")]
+    [SerializeField] private TextMeshProUGUI actionText;
+
+    void Awake()
+    {
+        if(Instance == null)
+        {
+            Instance = this;
+        }
+    }
+
+    void Start()
+    {
+        attackButton.GetComponent<Button>().onClick.RemoveAllListeners();
+        attackButton.GetComponent<Button>().onClick.AddListener(() => AttackAction());
+
+        blockButton.GetComponent<Button>().onClick.RemoveAllListeners();
+        blockButton.GetComponent<Button>().onClick.AddListener(() => BlockAction());
+
+        itemButton.GetComponent<Button>().onClick.RemoveAllListeners();
+        itemButton.GetComponent<Button>().onClick.AddListener(() => ItemAction());
+
+        fleeButton.GetComponent<Button>().onClick.RemoveAllListeners();
+        fleeButton.GetComponent<Button>().onClick.AddListener(() => FleeAction());
+    }
 
     public void OpenOptions()
     {
-        if (!battleMenuGO.activeSelf)
-        {
-            battleMenuGO.SetActive(true);
+        battleMenuGO.SetActive(true);
 
-            EventSystem.current.SetSelectedGameObject(null);
+        attackButton.SetInitialValues();
 
-            if(attackButton != null){
-                EventSystem.current.SetSelectedGameObject(attackButton);
-                attackButton.transform.localScale = 1.2f*Vector3.one;
-            }
-        }
+        SetItemBtnEnabled(true);
+
+        EventSystem.current.SetSelectedGameObject(initialSelection!=null?initialSelection:attackButton.gameObject);
     }
 
     public void CloseOptions()
     {
         EventSystem.current.SetSelectedGameObject(null);
-        battleMenuGO.SetActive(false);
     }
 
-    void Update()
+    public void SetActionText(string text)
     {
-        if (EventSystem.current.currentSelectedGameObject == skillButton)
-        {
-            if(battleMenuGO.transform.GetChild(1) != skillButton)
-            {
-                battleMenuGO.transform.DetachChildren();
-                itemButton.transform.SetParent(battleMenuGO.transform);
-                skillButton.transform.SetParent(battleMenuGO.transform);
-                attackButton.transform.SetParent(battleMenuGO.transform);
+        actionText.text = text;
+    }
 
-                skillButton.transform.localScale = 1f*Vector3.one;
-                attackButton.transform.localScale = 0.8f*Vector3.one;
-                itemButton.transform.localScale = 0.8f*Vector3.one;
-            }
-        }
-        else if (EventSystem.current.currentSelectedGameObject == attackButton)
-        {
-            if(battleMenuGO.transform.GetChild(1) != attackButton)
-            {
-                battleMenuGO.transform.DetachChildren();
-                skillButton.transform.SetParent(battleMenuGO.transform);
-                attackButton.transform.SetParent(battleMenuGO.transform);
-                itemButton.transform.SetParent(battleMenuGO.transform);
+    public void AttackAction()
+    {
+        GameManager.Instance.SetCurrentBattlePhase(GameManager.BattlePhase.Attack);
+        initialSelection = attackButton.gameObject;
+    }
 
-                skillButton.transform.localScale = 0.8f*Vector3.one;
-                attackButton.transform.localScale = 1f*Vector3.one;
-                itemButton.transform.localScale = 0.8f*Vector3.one;
-            }
-        }
-        else if (EventSystem.current.currentSelectedGameObject == itemButton)
-        {
-            if(battleMenuGO.transform.GetChild(1) != skillButton)
-            {
-                battleMenuGO.transform.DetachChildren();
-                attackButton.transform.SetParent(battleMenuGO.transform);
-                itemButton.transform.SetParent(battleMenuGO.transform);
-                skillButton.transform.SetParent(battleMenuGO.transform);
+    public void BlockAction()
+    {
+        GameManager.Instance.SetCurrentBattlePhase(GameManager.BattlePhase.Block);
+        initialSelection = blockButton.gameObject;
+    }
 
-                skillButton.transform.localScale = 0.8f*Vector3.one;
-                attackButton.transform.localScale = 0.8f*Vector3.one;
-                itemButton.transform.localScale = 1f*Vector3.one;
-            }
+    public void ItemAction()
+    {
+        ItemMenu.Instance.OpenMenu();
+        initialSelection = itemButton.gameObject;
+    }
+
+    public void FleeAction()
+    {
+        initialSelection = fleeButton.gameObject;
+    }
+
+    public void SetItemBtnEnabled(bool enabled)
+    {
+        itemButton.GetComponent<Button>().interactable = enabled;
+        if(!enabled){
+            initialSelection = attackButton.gameObject;
+            EventSystem.current.SetSelectedGameObject(initialSelection);
         }
     }
 }

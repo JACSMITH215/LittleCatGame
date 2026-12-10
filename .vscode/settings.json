@@ -65,6 +65,8 @@
     "explorer.fileNesting.enabled": true,
     "explorer.fileNesting.patterns": {
         "*.sln": "*.csproj",
+        "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "LittleCatGame.sln"
+    "dotnet.defaultSolution": "LittleCatGame.slnx",
+    "dotnet.enableWorkspaceBasedDevelopment": false
 }

@@ -6,16 +6,22 @@ public class EnemyBehavior : MonoBehaviour
     private CapsuleCollider2D cc;
     private Animator anim;
 
-    [SerializeField] private float moveSpeed = 2.5f;
+    [SerializeField] private float moveSpeed = 1.5f;
+    [SerializeField] private float followMoveSpeed = 2.5f;
     [SerializeField] private float distanceToFollow = 5f;
-    public Vector2 moveDirection;
+    [SerializeField] private float distanceFromCenterToRetreat = 10f;
+    [SerializeField] private float minAutoMoveTime = 2f;
+    [SerializeField] private float maxAutoMoveTime = 4f;
+    private Vector2 moveDirection;
     private float moveTimer;
 
     // Battle Zone
-    public BattleZone battleZone;
-    public Vector2 battlePosition;
+    [SerializeField] private BattleZone battleZone;
 
-    public bool onBattle;
+    private bool targetInRange;
+    private bool inZone = true;
+
+    [SerializeField] private PlatformLevel level;
 
     public int enemyState;
     enum EnemyStates
@@ -27,7 +33,7 @@ public class EnemyBehavior : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         cc = GetComponent<CapsuleCollider2D>();
-        //anim = transform.GetChild(0).GetComponent<Animator>();
+        
         if(transform.parent != null){
             if(transform.parent.TryGetComponent(out BattleZone zone)){
                 battleZone = zone;
@@ -44,54 +50,42 @@ public class EnemyBehavior : MonoBehaviour
 
     void Movement()
     {
-        if (!onBattle)
+        targetInRange = (GameManager.Instance.player.transform.position-transform.position).magnitude < distanceToFollow;
+
+        if(enemyState == (int)EnemyStates.Patrol)
         {
-            if(enemyState == (int)EnemyStates.Patrol)
+            if(targetInRange) enemyState = (int)EnemyStates.Follow;
+            if(moveTimer <= 0)
             {
-                if((GameManager.Instance.player.transform.position-transform.position).magnitude < distanceToFollow) enemyState = (int)EnemyStates.Follow;
-                if(moveTimer <= 0)
-                {
-                    moveDirection = Quaternion.Euler(0f,0f,Random.Range(0f,360f)) * new Vector2(1,0);
-                    moveTimer = Random.Range(1f,3f);
-                }
-                if(moveTimer > 0) moveTimer -= Time.deltaTime;
+                ChangeFreeMoveDirection();
             }
-            else if (enemyState == (int)EnemyStates.Follow)
-            {
-                moveDirection = GameManager.Instance.player.transform.position-transform.position;
-                if(moveDirection.magnitude > distanceToFollow) enemyState = (int)EnemyStates.Patrol;
-                moveDirection = moveDirection.normalized;
-                moveTimer = 0f;
-            }
-            else if(enemyState == (int)EnemyStates.Retreat)
-            {
-                moveDirection = battleZone.transform.position-transform.position;
-                moveDirection = moveDirection.normalized;
-                moveTimer = 1f;
-            }
+            if(moveTimer > 0) moveTimer -= Time.deltaTime;
         }
-        else
+        else if (enemyState == (int)EnemyStates.Follow)
         {
-            moveDirection = battlePosition - (Vector2)transform.position;
-
-            if(moveDirection.magnitude < 2f*moveSpeed*Time.deltaTime){
-                moveDirection = new Vector2(0,0);
-                transform.position = new Vector3(
-                    battlePosition.x,
-                    battlePosition.y,
-                    transform.position.z
-                );
-                //anim.GetComponent<SpriteRenderer>().flipX = true;
+            moveDirection = GameManager.Instance.player.transform.position-transform.position;
+            if(!targetInRange || (transform.position-battleZone.transform.position).magnitude >= distanceFromCenterToRetreat)
+            {
+                if(inZone) enemyState = (int)EnemyStates.Patrol;
+                else enemyState = (int)EnemyStates.Retreat;
             }
-            else moveDirection = moveDirection.normalized;
-
-            moveDirection *= 2;
+            moveDirection = moveDirection.normalized;
+            moveTimer = 0f;
+        }
+        else if(enemyState == (int)EnemyStates.Retreat)
+        {
+            moveDirection = battleZone.transform.position-transform.position;
+            moveDirection = moveDirection.normalized;
+            moveTimer = 0f;
         }
 
-        rb.linearVelocity = moveSpeed*moveDirection;
+        rb.linearVelocity = (enemyState == (int)EnemyStates.Follow?followMoveSpeed:moveSpeed)*moveDirection;
+    }
 
-        //if(moveDirection.x > 0) anim.GetComponent<SpriteRenderer>().flipX = false;
-        //if(moveDirection.x < 0) anim.GetComponent<SpriteRenderer>().flipX = true;
+    void ChangeFreeMoveDirection()
+    {
+        moveDirection = Quaternion.Euler(0f,0f,Random.Range(0f,360f)) * new Vector2(1,0);
+        moveTimer = Random.Range(minAutoMoveTime,maxAutoMoveTime);
     }
     
     void ManageAnimations()
@@ -99,17 +93,16 @@ public class EnemyBehavior : MonoBehaviour
         anim.SetFloat("moveSpeed", moveDirection.magnitude);
     }
 
-    public void SetBattle(bool active, Vector2 newBattlePosition)
+    public void SetBattle(bool active)
     {
         cc.isTrigger = active;
-        onBattle = active;
-        if(active) battlePosition = newBattlePosition;
     }
 
     void OnTriggerEnter2D(Collider2D collision)
     {
         if(collision.gameObject == battleZone.gameObject)
         {
+            inZone = true;
             if(enemyState == (int)EnemyStates.Retreat) enemyState = (int)EnemyStates.Patrol;
         }
     }
@@ -118,7 +111,11 @@ public class EnemyBehavior : MonoBehaviour
     {
         if(collision.gameObject == battleZone.gameObject)
         {
-            if(enemyState != (int)EnemyStates.Retreat) enemyState = (int)EnemyStates.Retreat;
+            inZone = false;
+            if (enemyState != (int)EnemyStates.Follow)
+            {
+                enemyState = (int)EnemyStates.Retreat;
+            }
         }
     }
 
@@ -132,9 +129,15 @@ public class EnemyBehavior : MonoBehaviour
                 {
                     player.SetBattleZone(battleZone);
                 }
-                GameManager.Instance.SetOnBattle(true);
+                GameManager.Instance.SetWorldEnemy(this);
+                GameManager.Instance.EnterBattle();
             }
         }
+    }
+
+    public PlatformLevel GetLevel()
+    {
+        return level;
     }
 
     void OnDrawGizmos()
