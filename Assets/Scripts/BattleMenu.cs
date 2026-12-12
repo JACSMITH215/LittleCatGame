@@ -68,30 +68,44 @@ public class BattleMenu : MonoBehaviour
 
     public void AttackAction()
     {
+        if(AudioManager.Instance != null) AudioManager.Instance.PlayMenuTickSound();
         GameManager.Instance.SetCurrentBattlePhase(GameManager.BattlePhase.Attack);
         initialSelection = attackButton.gameObject;
     }
 
     public void BlockAction()
     {
+        if(AudioManager.Instance != null) AudioManager.Instance.PlayMenuTickSound();
         GameManager.Instance.SetCurrentBattlePhase(GameManager.BattlePhase.Block);
         initialSelection = blockButton.gameObject;
     }
 
     public void ItemAction()
     {
+        if(AudioManager.Instance != null) AudioManager.Instance.PlayMenuTickSound();
         ItemMenu.Instance.OpenMenu();
         initialSelection = itemButton.gameObject;
     }
 
     public void FleeAction()
     {
-        initialSelection = fleeButton.gameObject;
+        if(AudioManager.Instance != null) AudioManager.Instance.PlayMenuTickSound();
+        GameManager.Instance.SetCurrentBattlePhase(GameManager.BattlePhase.Flee);
+        initialSelection = attackButton.gameObject;
     }
 
     public void SetItemBtnEnabled(bool enabled)
     {
         itemButton.GetComponent<Button>().interactable = enabled;
+        if(!enabled){
+            initialSelection = attackButton.gameObject;
+            EventSystem.current.SetSelectedGameObject(initialSelection);
+        }
+    }
+
+    public void SetFleeBtnEnabled(bool enabled)
+    {
+        fleeButton.GetComponent<Button>().interactable = enabled;
         if(!enabled){
             initialSelection = attackButton.gameObject;
             EventSystem.current.SetSelectedGameObject(initialSelection);

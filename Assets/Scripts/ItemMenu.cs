@@ -76,6 +76,7 @@ public class ItemMenu : MonoBehaviour
 
     public void CloseMenu()
     {
+        if(AudioManager.Instance != null) AudioManager.Instance.PlayMenuTickSound();
         ItemMenuGO.SetActive(false);
         BattleMenu.Instance.OpenOptions();
     }

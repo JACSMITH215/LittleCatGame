@@ -7,6 +7,7 @@ public class TransitionManager : MonoBehaviour
 
     [SerializeField] private GrowTransition growTransition;
     [SerializeField] private BattleMenuTransition battleMenuTransition;
+    [SerializeField] private FadeTransition fadeTransition;
 
     [SerializeField] private GameObject EnemyCamera;
 
@@ -50,6 +51,11 @@ public class TransitionManager : MonoBehaviour
         TransitionCoroutine = null;
     }
 
+    public void ResetBattleMenu()
+    {
+        battleMenuTransition.ResetPosition();
+    }
+
     public void HideBattleMenu()
     {
         if(TransitionCoroutine == null)
@@ -89,6 +95,53 @@ public class TransitionManager : MonoBehaviour
         {
             yield return null;
         }
+        TransitionCoroutine = null;
+    }
+
+    public void StartTransitionOffBattle()
+    {
+        if(TransitionCoroutine == null)
+        {
+            TransitionCoroutine = StartCoroutine(TransitionOffBattle());
+        }   
+    }
+
+    private IEnumerator TransitionOffBattle()
+    {
+        fadeTransition.OpenTransition();
+
+        while (fadeTransition.transitionIsActive())
+        {
+            yield return null;
+        }
+        GameManager.Instance.SetOnBattle(false);
+
+        fadeTransition.CloseTransition();
+        TransitionCoroutine = null;
+    }
+
+    public void StartInitialFade()
+    {
+        if(TransitionCoroutine == null)
+        {
+            TransitionCoroutine = StartCoroutine(InitialFade());
+        }  
+    }
+
+    private IEnumerator InitialFade()
+    {
+        fadeTransition.CloseTransition();
+
+        while (fadeTransition.transitionIsActive())
+        {
+            yield return null;
+        }
+
+        GameManager.Instance.SetRPGPlayerCanMove(true);
+        DialogueSystem.Instance.SetMsg("", "La gatita se ha encogido?! Ahora es más pequeña que una araña!");
+        DialogueSystem.Instance.SetMsg("Gatita", "miau, qué me paso? xq todo se ve taaan grande ahora???");
+        DialogueSystem.Instance.SetMsg("Gatita", "DEBO ENCONTRAR QUIEN IZO EZTO >:3");
+        
         TransitionCoroutine = null;
     }
 }

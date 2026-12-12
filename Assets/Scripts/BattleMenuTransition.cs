@@ -26,6 +26,12 @@ public class BattleMenuTransition : Transition
         FadeCoroutine = StartCoroutine(FadeOut());
     }
 
+    public void ResetPosition()
+    {
+        battleMenu.localPosition = new Vector3(0,0,0);
+        cameraMask.localPosition = new Vector3(17.3f, 9.9f, cameraMask.localPosition.z);
+    }
+
     public IEnumerator FadeIn()
     {
         float progress = 0f;

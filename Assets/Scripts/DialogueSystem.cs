@@ -1,9 +1,11 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class DialogueSystem : MonoBehaviour
@@ -17,6 +19,8 @@ public class DialogueSystem : MonoBehaviour
     [SerializeField] private TextMeshProUGUI msgText;
 
     private List<DialogueInfo> nextMsgs = new List<DialogueInfo>();
+
+    private bool finalMsg;
 
     void Awake()
     {
@@ -57,8 +61,22 @@ public class DialogueSystem : MonoBehaviour
         }
     }
 
-    public void PassMsg()
+    public void SetFinalMsg(string emitter, string msg)
     {
+        SetMsg(emitter, msg);
+        finalMsg = true;
+    }
+
+    public void PassMsg(bool sound = true)
+    {
+        if(sound && AudioManager.Instance != null) AudioManager.Instance.PlayMenuTickSound();
+
+        if (finalMsg)
+        {
+            SceneManager.LoadScene("IntroScene");
+            return;
+        }
+
         if(nextMsgs.Count > 0)
         {
             UpdateMsg(nextMsgs[0].emitter, nextMsgs[0].msg);
@@ -67,6 +85,7 @@ public class DialogueSystem : MonoBehaviour
         else
         {
             nextMsgBtn.gameObject.SetActive(false);
+            if(GameManager.Instance != null && GameManager.Instance.onBattle) BattleMenu.Instance.OpenOptions();
         }
     }
 
@@ -85,11 +104,24 @@ public class DialogueSystem : MonoBehaviour
 
         msgText.text = msg;
     }
+
+    public void CloseAllMsgs()
+    {
+        nextMsgs = new List<DialogueInfo>();
+        PassMsg();
+    }
+
+    public bool MsgCurrentlyShowing()
+    {
+        return DialoguePanelGO.activeSelf && nextMsgBtn.gameObject.activeSelf;
+    }
 }
 
+[Serializable]
 class DialogueInfo
 {
     public string emitter;
+    [Multiline]
     public string msg;
 
     public DialogueInfo(string emitter, string msg)

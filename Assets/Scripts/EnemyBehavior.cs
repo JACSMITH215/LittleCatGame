@@ -123,7 +123,7 @@ public class EnemyBehavior : MonoBehaviour
     {
         if(collision.gameObject.TryGetComponent(out RPG2DPlayer player))
         {
-            if (!GameManager.Instance.onBattle)
+            if (!GameManager.Instance.onBattle && !player.IsImmune())
             {
                 if(player.currentBattleZone == null)
                 {

@@ -6,6 +6,7 @@ public class RPG2DPlayer : MonoBehaviour
 {
     private Rigidbody2D rb;
     [SerializeField] private Animator anim;
+    private SpriteRenderer sr;
 
     private PlayerInput playerInput;
     private Vector2 input;
@@ -28,9 +29,15 @@ public class RPG2DPlayer : MonoBehaviour
         Standby, Attack, Defend
     }
 
+    private float immuneTimer;
+    private float immuneTime = 1f;
+
+    private bool canMove;
+
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
+        sr = anim.gameObject.GetComponent<SpriteRenderer>();
 
         playerInput = GetComponent<PlayerInput>();
     }
@@ -42,12 +49,36 @@ public class RPG2DPlayer : MonoBehaviour
             ManageInputs();
             ManageAnimations();
             Movement();
+            ManageImmune();
+            UpdateTimers();
+        }
+    }
+
+    void UpdateTimers()
+    {
+        if(immuneTimer > 0) immuneTimer -= Time.deltaTime;
+    }
+
+    void ManageImmune()
+    {
+        if(immuneTimer > 0)
+        {
+            Color spriteColor = sr.color;
+            spriteColor.a = (float)Math.Abs(Math.Sin(30f*immuneTimer));
+            sr.color = spriteColor;
+        }
+        else
+        {
+            Color spriteColor = sr.color;
+            spriteColor.a = 1f;
+            sr.color = spriteColor;
         }
     }
 
     void ManageInputs()
     {
-        input = playerInput.actions["Move"].ReadValue<Vector2>();
+        if(canMove && !DialogueSystem.Instance.MsgCurrentlyShowing()) input = playerInput.actions["Move"].ReadValue<Vector2>();
+        else input = Vector2.zero;
     }
 
     void Movement()
@@ -81,5 +112,20 @@ public class RPG2DPlayer : MonoBehaviour
     {
         currentBattleZone = battleZone;
         if(battleZone == null) BattleMenu.Instance.CloseOptions();
+    }
+
+    public void SetImmune()
+    {
+        immuneTimer = immuneTime;
+    }
+
+    public bool IsImmune()
+    {
+        return immuneTimer > 0;
+    }
+
+    public void SetCanMove(bool canMove)
+    {
+        this.canMove = canMove;
     }
 }

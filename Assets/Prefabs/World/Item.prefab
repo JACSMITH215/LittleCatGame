@@ -110,6 +110,7 @@ MonoBehaviour:
   Msg: Presiona <Interact>
   item: {fileID: 11400000, guid: 39c9270db379e4d4fb029a4a078fe2d4, type: 2}
   amount: 1
+  interactSound: {fileID: 8300000, guid: 9edf7b7705937554baa763b7afa2499f, type: 3}
   itemGetMsg: "\xA1Incre\xEDble! Encontraste <amount> <item>"
 --- !u!58 &36550659584695150
 CircleCollider2D:
@@ -146,7 +147,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.4
+  m_Radius: 0.5
 --- !u!95 &3551067489470897194
 Animator:
   serializedVersion: 7

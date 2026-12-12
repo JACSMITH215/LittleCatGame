@@ -9,6 +9,7 @@ public class AudioManager : MonoBehaviour
     public AudioClip startMusicClip;                              //   
 
     [SerializeField] private AudioSource soundFXObject;
+    [SerializeField] private AudioClip menuTickSound;
 
     //
     // Metodo que se llama al despertar el objeto.
@@ -63,6 +64,11 @@ public class AudioManager : MonoBehaviour
     public void PlayAudioShot(AudioClip audioClip)
     {
         sfxSource.PlayOneShot(audioClip);
+    }
+
+    public void PlayMenuTickSound()
+    {
+        PlaySoundFXClip(menuTickSound, new Vector3(0,0,0));
     }
 
     public void PlaySoundFXClip(AudioClip audioClip, Vector3 position){

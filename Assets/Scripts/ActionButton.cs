@@ -42,6 +42,7 @@ public class ActionButton : MonoBehaviour, ISelectHandler, IDeselectHandler
 
     public void OnSelect(BaseEventData eventData)
     {
+        if(AudioManager.Instance != null) AudioManager.Instance.PlayMenuTickSound();
         transform.localPosition = startPosition+selectedRelativePosition;
         BattleMenu.Instance.SetActionText(actionName);
     }

@@ -7,6 +7,8 @@ using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
@@ -18,6 +20,7 @@ public class GameManager : MonoBehaviour
 
     [Header("Camera")]
     public CinemachineCamera cinemachine;
+    public Camera enemyCamera;
 
     [Header("Phases GameObjects")]
     public GameObject[] OverworldContent;
@@ -29,11 +32,12 @@ public class GameManager : MonoBehaviour
     public bool onBattle;
     public enum BattlePhase
     {
-        Menu, Attack, Block, Hurt
+        Menu, Attack, Block, Hurt, Flee
     }
     public int currentBattlePhase;
     private bool enteringBattle;
     [SerializeField] private Transform battleMenuTarget;
+    [SerializeField] private AudioClip enterBattleSound;
 
     [Header("Player Resources")]
     public int playerHP;
@@ -68,6 +72,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float timeBetweenMainAttacks = 0.5f;
     private float mainAttackTimer;
 
+    [SerializeField] private AudioClip[] slashSound;
+
     [Header("Hurt Phase variables")]
     [SerializeField] private Transform SpawnPosition;
     [SerializeField] private GameObject Platform2DEnemy;
@@ -77,6 +83,12 @@ public class GameManager : MonoBehaviour
     private float timeToEndHurtPhase = 1.5f;
     private float spawnTimer = 1f;
 
+    [Header("Flee Phase variables")]
+    private float timeToFlee = 1f;
+    private float fleeTimer = 0f;
+    [SerializeField] private AudioClip fleeSound;
+
+
     [Header("Music")]
 
     [SerializeField] private AudioClip worldMusic;
@@ -85,6 +97,7 @@ public class GameManager : MonoBehaviour
     [Header("Game Over")]
     public bool gameOver;
     [SerializeField] private GameObject GameOverUI;
+    [SerializeField] private Button ResetBtn;
 
     [Header("Platform level")]
 
@@ -92,6 +105,8 @@ public class GameManager : MonoBehaviour
     public EnemyBehavior currentWorldEnemy;
 
     public Dictionary<string, ItemInventory> itemsInInventory = new(){};
+
+    private bool didTutorial = false;
 
     void Awake()
     {
@@ -107,6 +122,8 @@ public class GameManager : MonoBehaviour
         playerEnergy = playerMaxEnergy;
 
         enemyHP = enemyMaxHP;
+
+        TransitionManager.Instance.StartInitialFade();
     }
 
     void Update()
@@ -115,18 +132,10 @@ public class GameManager : MonoBehaviour
         {
             if(!gameOver && attackingMainEnemy && attackPhaseTimer > 0 && mainAttackTimer <= 0)
             {
-                if(playerEnergy >= mainAttackEnergyCost)
+                if(SpendEnergy(mainAttackEnergyCost))
                 {
-                    playerEnergy -=mainAttackEnergyCost;
                     mainAttackTimer = timeBetweenMainAttacks;
-                    player2D.MainAttack();
-                    enemyHP -= 20;
-
-                    if(enemyHP <= 0)
-                    {
-                        enemyHP = 0;
-                        SetOnBattle(false);
-                    }
+                    player2D.MainAttack(currentLevel.enemy.transform.position+ new Vector3(0,1f,0));
                 }
                 else
                 {
@@ -166,7 +175,7 @@ public class GameManager : MonoBehaviour
     void UpdateTimers()
     {
         if(!gameOver){
-            if(!player2D.GetIsReturningToStart() && currentBattlePhase == (int)BattlePhase.Attack && attackPhaseTimer > 0){
+            if(!player2D.GetIsReturningToStart() && currentBattlePhase == (int)BattlePhase.Attack && enemyHP > 0 && attackPhaseTimer > 0){
                 attackPhaseTimer -= Time.deltaTime;
                 if(attackPhaseTimer < 0) attackPhaseTimer = 0;
                 if(attackTimerText != null && attackTimerText.gameObject.activeSelf) attackTimerText.text = ((int)attackPhaseTimer/60).ToString("00")+":"+((int)attackPhaseTimer%60).ToString("00");
@@ -178,6 +187,15 @@ public class GameManager : MonoBehaviour
             if(spawnTimer > 0) spawnTimer -= Time.deltaTime;
             if(immuneTimer > 0) immuneTimer -= Time.deltaTime;
             if(mainAttackTimer > 0) mainAttackTimer -= Time.deltaTime;
+            if(fleeTimer > 0)
+            {
+                fleeTimer -= Time.deltaTime;
+                if(fleeTimer <= 0)
+                {
+                    TransitionManager.Instance.StartTransitionOffBattle();
+                    player.SetImmune();
+                }
+            }
         }
     }
 
@@ -205,6 +223,16 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    public bool SpendEnergy(int amount)
+    {
+        if(playerEnergy >= amount)
+        {
+            AddPlayerEnergy(-amount);
+            return true;
+        }
+        return false;
+    }
+
     public bool GetHurtStun()
     {
         return (immuneTime-immuneTimer<0.5f) || (currentBattlePhase == (int)BattlePhase.Hurt && immuneTimer > 0);
@@ -214,6 +242,7 @@ public class GameManager : MonoBehaviour
     {
         if (!enteringBattle)
         {
+            if(AudioManager.Instance != null) AudioManager.Instance.PlaySoundFXClip(enterBattleSound, transform.position);
             TransitionManager.Instance.StartTransitionToBattle();
             enteringBattle = true;
         }
@@ -242,6 +271,8 @@ public class GameManager : MonoBehaviour
 
         if (active)
         {
+            DialogueSystem.Instance.CloseAllMsgs();
+            
             foreach(GameObject overworldGO in OverworldContent)
             {
                 overworldGO.SetActive(false);
@@ -252,12 +283,22 @@ public class GameManager : MonoBehaviour
             }
 
             BuildLevel(currentWorldEnemy.GetLevel());
+            enemyMaxHP = currentLevel.enemy.maxHP;
+            enemyHP = enemyMaxHP;
+            attackPhaseTime = currentLevel.timeToComplete;
+            if(currentLevel.music != null) battleMusic = currentLevel.music;
             currentLevel.SetMinionDisplayActive(true);
+            enemyCamera.transform.position = new Vector3(currentLevel.enemyCameraPosition.position.x, currentLevel.enemyCameraPosition.position.y, enemyCamera.transform.position.z);
+        
+            player2D.ResetPlayer();
 
             SetCurrentBattlePhase(BattlePhase.Menu);
+
+            if(!didTutorial) StartTutorial();
         }
         else
         {
+            TransitionManager.Instance.ResetBattleMenu();
             BattleMenu.Instance.CloseOptions();
 
             immuneTimer = 0;
@@ -269,7 +310,11 @@ public class GameManager : MonoBehaviour
 
             Destroy(currentLevel.gameObject);
             currentLevel = null;
-            Destroy(currentWorldEnemy.gameObject);
+            
+            if(enemyHP <= 0)
+            {
+                Destroy(currentWorldEnemy.gameObject);
+            }
             currentWorldEnemy = null;
 
             foreach(GameObject overworldGO in OverworldContent)
@@ -308,6 +353,12 @@ public class GameManager : MonoBehaviour
         }
 
         GameOverUI.SetActive(true);
+        EventSystem.current.SetSelectedGameObject(ResetBtn.gameObject);
+    }
+
+    public void ResetGame()
+    {
+        SceneManager.LoadScene("IntroScene");
     }
 
     public void SetCurrentBattlePhase(BattlePhase phase)
@@ -337,6 +388,7 @@ public class GameManager : MonoBehaviour
             case (int)BattlePhase.Attack: SetAttackPhaseActive(false); break;
             case (int)BattlePhase.Block: break;
             case (int)BattlePhase.Hurt: SetHurtPhaseActive(false); break;
+            case (int)BattlePhase.Flee: SetFleePhaseActive(false); break;
         }
         SetGameObjectsActive(false, battlePhase);
     }
@@ -350,6 +402,7 @@ public class GameManager : MonoBehaviour
             case (int)BattlePhase.Attack: SetAttackPhaseActive(true); break;
             case (int)BattlePhase.Block: break;
             case (int)BattlePhase.Hurt: SetHurtPhaseActive(true); break;
+            case (int)BattlePhase.Flee: SetFleePhaseActive(true); break;
         }
     }
 
@@ -363,12 +416,28 @@ public class GameManager : MonoBehaviour
             case (int)BattlePhase.Attack: gameObjectsList = AttackContent.ToList(); break;
             case (int)BattlePhase.Block: return;
             case (int)BattlePhase.Hurt: gameObjectsList = HurtContent.ToList(); break;
+            case (int)BattlePhase.Flee: return;
         }
 
         foreach(GameObject GO in gameObjectsList)
         {
             GO.SetActive(active);
         }
+    }
+
+    public void StartTutorial()
+    {
+        DialogueSystem.Instance.SetMsg("Tutorial", "Bienvenido a tu primera batalla!");
+        DialogueSystem.Instance.SetMsg("Tutorial", "Esos malvados ratones están tramando algo, hay que detenerlos, pero primero hay que derrotar a este enemigo y a sus pequeños secuaces");
+        DialogueSystem.Instance.SetMsg("Tutorial", "Tienes 4 acciones diferentes: Atacar, Bloquear, Usar Objetos y Escapar");
+        DialogueSystem.Instance.SetMsg("Tutorial", "Atacar iniciará la fase de batalla, deberás llegar hasta el enemigo antes de que se acabe el tiempo para atacarlo con toda la energía restante!");
+        DialogueSystem.Instance.SetMsg("Tutorial", "Para llegar tendrás que pasar por obstáculos y los secuaces, puedes atacarlos pero gastarás energía, asegúrate de gestionarla bien!");
+        DialogueSystem.Instance.SetMsg("Tutorial", "No te preocupes por quedarte sin energía al final, recuperarás una cantidad dependiendo del tiempo restante!");
+        DialogueSystem.Instance.SetMsg("Tutorial", "Bloquear aumentará tus defensas para resistir los ataques de los secuaces, además recuperas mucha energía para el siguiente turno!");
+        DialogueSystem.Instance.SetMsg("Tutorial", "Usar Objetos te dejará... usar objetos! Son muy útiles en el momento indicado");
+        DialogueSystem.Instance.SetMsg("Tutorial", "Escapar te permitirá salir de la batalla, prepárate para correr a menos que quieras volver a pelear!");
+
+        didTutorial = true;
     }
 
     public void SetMenuPhaseActive(bool active)
@@ -380,7 +449,7 @@ public class GameManager : MonoBehaviour
             BattleMenu.Instance.OpenOptions();
             SetCameraTarget(battleMenuTarget);
             TransitionManager.Instance.ShowBattleMenu();
-            remainingEnemies = currentLevel.GenerateEnemies(3,5).ToList();
+            remainingEnemies = currentLevel.GenerateEnemies().ToList();
         }
         else
         {
@@ -419,6 +488,21 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    public void SetFleePhaseActive(bool active)
+    {
+        player2D.SetCanMove(false);
+        if (active)
+        {
+            if(AudioManager.Instance != null) AudioManager.Instance.PlaySoundFXClip(fleeSound, transform.position);
+            player2D.Flee(true);
+            fleeTimer = timeToFlee;
+        }
+        else
+        {
+            
+        }
+    }
+
     public void StartDealDamageToMainEnemy()
     {
         attackingMainEnemy = true;
@@ -435,6 +519,11 @@ public class GameManager : MonoBehaviour
         {
             itemsInInventory.Add(item.itemName, new ItemInventory(item, amount));
         }
+    }
+
+    public void RemoveMinionFromList(Enemy2DBehavior enemy)
+    {
+        remainingEnemies.Remove(enemy);
     }
 
     public bool UseItem(string itemName)
@@ -475,11 +564,11 @@ public class GameManager : MonoBehaviour
         {
             if(AudioManager.Instance != null) AudioManager.Instance.PlaySoundFXClip(healSound, transform.position);
 
-            NewCombatText(""+amount, Color.green, player2D.transform.position+1f*new Vector3(0.5f,1,0), 6f*new Vector3(0.5f,1,0), 0.4f, 0.6f);
+            NewCombatText(""+amount, Color.greenYellow, player2D.transform.position+1f*new Vector3(0.5f,1,0), 6f*new Vector3(0.5f,1,0), 0.4f, 0.6f);
         }
         else
         {
-            NewCombatText(""+amount, Color.red, player2D.transform.position+2f*new Vector3(0.5f,1,0), 2f*new Vector3(0.5f,1,0), 0.1f, 0.4f, true);
+            NewCombatText(""+amount, Color.tomato, player2D.transform.position+2f*new Vector3(0.5f,1,0), 2f*new Vector3(0.5f,1,0), 0.1f, 0.4f, true);
         }
     }
 
@@ -495,9 +584,34 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    public void AddEnemyHP(int amount)
+    {
+        if(enemyHP > 0 && amount != 0)
+        {
+            enemyHP = Math.Clamp(enemyHP+amount, 0, enemyMaxHP);
+
+            if(amount < 0){
+                if(AudioManager.Instance != null) AudioManager.Instance.PlaySoundFXClip(slashSound[UnityEngine.Random.Range(0,slashSound.Length)], transform.position);
+
+                NewCombatText(""+amount, Color.tomato, player2D.transform.position+2f*new Vector3(0.5f,1,0), 2f*new Vector3(0.5f,1,0), 0.1f, 0.4f, true);
+            }
+
+            if(enemyHP <= 0)
+            {
+                player2D.SetCanMove(false);
+                TransitionManager.Instance.StartTransitionOffBattle();
+            }
+        }
+    }
+
     public void NewCombatText(string text, Color color, Vector3 startPos, Vector2 velocity, float gravity = 1f, float lifeTime = 1f, bool showBG = false)
     {
         GameObject combatText = Instantiate(combatTextGO);
         combatText.GetComponent<CombatText>().SetInitialInfo(text, color, startPos, velocity, gravity, lifeTime, showBG);
+    }
+
+    public void SetRPGPlayerCanMove(bool canMove)
+    {
+        player.SetCanMove(canMove);
     }
 }
